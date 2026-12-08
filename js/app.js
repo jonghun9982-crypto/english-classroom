@@ -549,7 +549,7 @@ $("#noteBody").addEventListener("click", e=>{
   if(b.dataset.act==="view"){ viewNoteId = b.dataset.id; renderS4(); $("#s4").scrollTop = 0; }
   if(b.dataset.act==="bank"){
     const ws = D().words.slice().sort((a,b)=>b.savedAt-a.savedAt);
-    openSheet("내 단어장", ws.length ? `<p class="meta num">저장한 단어 ${ws.length}개 · 이 기기에만 저장돼요</p><div class="wl">${ws.map(w=>`<b lang="en">${esc(w.w)}</b><span>${esc(w.ko||"뜻은 AI 연결 후")}</span>`).join("")}</div>` : `<p class="empty">아직 저장한 단어가 없어요. ① 자료 화면의 단어 카드를 눌러 보세요.</p>`);
+    openSheet("내 단어장", ws.length ? `<p class="meta num">저장한 단어 ${ws.length}개 · 이 기기에 저장돼요 (클라우드 백업은 선택)</p><div class="wl">${ws.map(w=>`<b lang="en">${esc(w.w)}</b><span>${esc(w.ko||"뜻은 AI 연결 후")}</span>`).join("")}</div>` : `<p class="empty">아직 저장한 단어가 없어요. ① 자료 화면의 단어 카드를 눌러 보세요.</p>`);
   }
 });
 
