@@ -27,7 +27,7 @@ function merge3(B,L,C,resolve){var M=new Map(),keys=new Set();L.forEach(function
  return M}
 
 var O=null,F=null,auth=null,db=null,user=null,cloud=null,unsub=null,mock=false,ready=false;
-var busy=false,running=false,again=false,err='',online=navigator.onLine!==false,signing=false,timer=0,applying=false,count=0,loading=null,remoteNote=false;
+var authKnown=false,busy=false,running=false,again=false,err='',online=navigator.onLine!==false,signing=false,timer=0,applying=false,count=0,loading=null,remoteNote=false;
 var K=function(s){return O.app+'.cloud.'+s};
 var ls={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}},del:function(k){try{localStorage.removeItem(k)}catch(e){}}};
 function baseGet(){try{var j=JSON.parse(ls.get(K('base'))||'null');if(j&&user&&j.uid===user.uid&&j.h)return new Map(Object.entries(j.h))}catch(e){}return null}
@@ -43,7 +43,7 @@ function load(){if(loading)return loading;
   auth=Au.initializeAuth(app,{persistence:[Au.indexedDBLocalPersistence,Au.browserLocalPersistence],popupRedirectResolver:Au.browserPopupRedirectResolver});
   db=Fs.getFirestore(app);
   Au.getRedirectResult(auth).catch(function(e){err=e.code||String(e);render()});
-  Au.onAuthStateChanged(auth,function(u){if(mock)return;var was=user;user=u;ready=true;signing=false;
+  Au.onAuthStateChanged(auth,function(u){if(mock)return;var was=user;user=u;ready=true;authKnown=true;signing=false;
    if(u){err='';ls.set(K('on'),'1');if(!was||was.uid!==u.uid)listen()}else{stop()}render()});
  }).catch(function(e){loading=null;err='not-loaded';ready=true;render()});
  return loading}
@@ -59,7 +59,7 @@ function login(){err='';if(!F){if(!online){err='auth/network-request-failed';ren
   signing=false;if(!/popup-closed|cancelled-popup/.test(c))err=c;render()})}
 function logout(){if(!confirm('로그아웃할까요?\n로그아웃해도 이 기기의 기록은 지워지지 않아요.'))return;
  if(mock){mock=false;render();return}
- stop();ls.del(K('base'));ls.del(K('on'));ls.del(K('last'));
+ stop();ls.del(K('base'));ls.del(K('on'));ls.del(K('last'));ls.set(K('skip'),'1');
  F.au.signOut(auth).catch(function(e){err=e.code||String(e)}).then(render)}
 
 /* ---------- 동기화 ---------- */
@@ -133,6 +133,42 @@ function css(){if(document.getElementById('csStyle'))return;var t=O.theme||{};va
  +'.cs.cs-compact{display:block;background:none;border:0;margin:0}.cs.cs-compact>summary{padding:0;min-height:24px;white-space:nowrap;font-size:12px;font-weight:400;color:var(--cs-sub);gap:6px;justify-content:flex-start}.cs.cs-compact>summary>span:first-child{text-decoration:underline}.cs.cs-compact .cs-pill{padding:1px 7px;font-size:11px}'
  +'.cs.cs-compact .cs-b{position:fixed;left:12px;right:12px;top:100px;z-index:60;max-width:420px;top:128px;background:var(--cs-bg);border:1px solid var(--cs-line);border-radius:12px;padding:14px;box-shadow:0 0 0 1px #1b19140f,0 8px 24px #1b19141f}';
  document.head.appendChild(s)}
+
+/* ---------- 시작 로그인 화면 (Smokes·맥박 노트와 같은 흐름) ----------
+   처음 열 때(로그인 안 했고 「로그인 없이 쓰기」도 안 눌렀을 때)만 나와요. 고른 뒤에는 다시 안 나와요.
+   「로그인 없이 쓰기」는 이 기기에 기억되고, 나중에 클라우드 백업 칸에서 로그인할 수 있어요. */
+var startEl=null;
+function startCss(){if(document.getElementById('csStartStyle'))return;var s=document.createElement('style');s.id='csStartStyle';
+ s.textContent='.cs-start{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));background:var(--ss-bg);color:var(--ss-fg);font-family:inherit;text-align:center;overflow:auto}.cs-start[hidden]{display:none}'
+ +'.cs-start .ss-box{width:100%;max-width:340px;display:flex;flex-direction:column;align-items:center}'
+ +'.cs-start .ss-ic{width:88px;height:88px;border-radius:22px;object-fit:cover;display:grid;place-items:center;background:var(--ss-ic,transparent);font-size:44px}'
+ +'.cs-start h1{font-size:28px;font-weight:800;margin:16px 0 0;letter-spacing:-.02em;color:var(--ss-fg)}.cs-start .ss-lead{margin:10px 0 0;font-size:15px;line-height:1.6;color:var(--ss-sub);word-break:keep-all}.cs-start .ss-lead b{color:var(--ss-fg)}'
+ +'.cs-start ul{list-style:none;margin:18px 0 0;padding:0;width:100%;text-align:left}.cs-start li{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.5;color:var(--ss-fg);padding:5px 0}.cs-start li i{flex:none;width:22px;height:22px;border-radius:50%;background:var(--ss-ac);color:var(--ss-acfg);font:700 12px/22px system-ui;font-style:normal;text-align:center}'
+ +'.cs-start .ss-g{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;margin-top:26px;border-radius:'+'var(--ss-r)'+';border:var(--ss-bd);background:var(--ss-btn);color:var(--ss-btnfg);font:inherit;font-size:16px;font-weight:700;cursor:pointer;box-shadow:var(--ss-sh)}.cs-start .ss-g:disabled{opacity:.6}'
+ +'.cs-start .ss-skip{margin-top:10px;min-height:48px;width:100%;border-radius:var(--ss-r);border:1px solid var(--ss-line);background:transparent;color:var(--ss-fg);font:inherit;font-size:15px;font-weight:600;cursor:pointer}'
+ +'.cs-start .ss-note{margin:14px 0 0;font-size:12.5px;line-height:1.55;color:var(--ss-sub);word-break:keep-all}.cs-start .ss-err{margin:12px 0 0;font-size:13px;line-height:1.5;color:#e5534b}.cs-start .ss-wait{margin-top:26px;font-size:15px;color:var(--ss-sub)}';
+ document.head.appendChild(s)}
+function startWant(){if(!O||!O.start||mock||user)return false;if(ls.get(K('skip'))==='1')return false;
+ if(ls.get(K('on'))==='1')return authKnown;   // 예전에 로그인한 기기: 로그인 상태를 확인한 뒤에만 (오프라인이면 그대로 앱)
+ return true}
+function startSkip(){ls.set(K('skip'),'1');render()}
+function startRender(){var want=startWant();
+ if(!want){if(startEl)startEl.hidden=true;return}
+ startCss();var t=(O.start.theme||{});
+ if(!startEl||!document.body.contains(startEl)){startEl=document.createElement('div');startEl.id='csStart';startEl.className='cs-start';startEl.setAttribute('role','dialog');startEl.setAttribute('aria-modal','true');startEl.setAttribute('aria-labelledby','csStartT');
+  var st=startEl.style;[['bg','#0e1117'],['fg','#fff'],['sub','#9aa3b2'],['line','#2a3140'],['ac','#5b8cff'],['acfg','#fff'],['btn','#fff'],['btnfg','#1f1f1f'],['bd','1px solid #dadce0'],['r','999px'],['sh','none'],['ic','transparent']].forEach(function(d){st.setProperty('--ss-'+d[0],t[d[0]]||d[1])});
+  document.body.appendChild(startEl)}
+ var o=O.start,wait=signing,e=(!signing&&err)?err:'';
+ var h='<div class="ss-box">'+(o.icon?'<img class="ss-ic" src="'+esc(o.icon)+'" alt="">':'<div class="ss-ic" aria-hidden="true">'+(o.mark||'')+'</div>')
+  +'<h1 id="csStartT">'+esc(o.title||O.title)+'</h1><p class="ss-lead">'+(o.lead||'')+'</p>'
+  +(o.feats&&o.feats.length?'<ul>'+o.feats.map(function(f,i){return '<li><i>'+(i+1)+'</i><span>'+f+'</span></li>'}).join('')+'</ul>':'')
+  +(e?'<p class="ss-err" role="alert">'+esc(hint(e))+'</p>':'')
+  +(wait?'<p class="ss-wait">로그인 중…</p>':'<button type="button" class="ss-g" data-ss="in"'+(!F&&online&&!err?' disabled':'')+'>'+G+'<span>'+(!F&&online&&!err?'준비 중…':(e?'Google로 다시 시도':'Google로 로그인'))+'</span></button>')
+  +'<button type="button" class="ss-skip" data-ss="skip">로그인 없이 쓰기</button>'
+  +'<p class="ss-note">로그인은 선택이에요. 로그인하지 않아도 모든 기능을 쓸 수 있고, 기록은 이 기기에 저장돼요. 나중에 「클라우드 백업」에서 로그인할 수 있어요.'+(standalone&&isIOS?' 홈 화면 앱에서는 Google 로그인이 막힐 수 있어요. 그럴 땐 Safari에서 이 주소를 열어 로그인해 주세요.':'')+'</p></div>';
+ if(startEl.getAttribute('data-h')!==h){startEl.innerHTML=h;startEl.setAttribute('data-h',h)}
+ startEl.hidden=false;
+ startEl.querySelectorAll('[data-ss]').forEach(function(b){b.onclick=b.getAttribute('data-ss')==='in'?function(){if(!F){err='';loading=null;render();load().then(render);return}login()}:startSkip})}
 var el=null;
 function panel(){var p=O.mount&&O.mount();if(!p)return null;
  if(!el||!document.body.contains(el)){el=document.createElement('details');el.className='cs'+(O.compact?' cs-compact':'');el.id='cloudSync';
@@ -140,7 +176,7 @@ function panel(){var p=O.mount&&O.mount();if(!p)return null;
   el.addEventListener('toggle',function(){ls.set(K('open'),el.open?'1':'');if(el.open&&!F&&online)load().then(render)});
   if(O.place)O.place(p,el);else p.appendChild(el)}
  return el}
-function render(){if(!O)return;css();var e=panel();if(!e)return;var st=state(),u=mock&&mock.user||user,last=mock&&mock.last||ls.get(K('last')),n=mock&&mock.count!=null?mock.count:count;
+function render(){if(!O)return;css();startRender();var e=panel();if(!e)return;var st=state(),u=mock&&mock.user||user,last=mock&&mock.last||ls.get(K('last')),n=mock&&mock.count!=null?mock.count:count;
  var h='<summary><span>'+(O.compact?'클라우드 백업':'☁️ 클라우드 백업')+'</span><span class="cs-pill st-'+st+'" aria-label="상태: '+STX[st]+'"><i aria-hidden="true"></i>'+STX[st]+'</span></summary><div class="cs-b">';
  if(!u){h+='<p class="cs-lead">Google로 로그인하면 '+esc(O.what)+'이 <b>내 계정 칸</b>에만 백업돼요. 아이폰·아이패드·PC에서 같은 기록을 볼 수 있어요.</p>'
    +((mock&&mock.err)||(err&&!signing)?'<p class="cs-err" role="alert">'+esc(hint((mock&&mock.err)||err))+'</p>':'')
@@ -163,13 +199,13 @@ function showBar(msg,btn,fn){var b=document.getElementById('csBar');if(!b){b=doc
 window.CloudSync={
  init:function(o){O=o;css();
   var go=function(){render();var mo=new MutationObserver(function(){if(O.mount&&O.mount()&&(!el||!document.body.contains(el)))render()});mo.observe(document.body,{childList:true,subtree:true});
-   if(ls.get(K('on'))==='1'&&online)load().then(render)};
+   if((ls.get(K('on'))==='1'||(O.start&&ls.get(K('skip'))!=='1'))&&online)load().then(render)};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go()},
  changed:changed,sync:function(o){return sync(o)},forget:forget,purge:purge,render:render,showBar:showBar,
  status:function(){return {state:state(),user:!!user,count:count}},
  _merge3:merge3,_fp:fp
 };
-addEventListener('online',function(){online=true;if(O&&!F&&ls.get(K('on'))==='1'){err='';load().then(render)}render();if(user)schedule(500)});addEventListener('offline',function(){online=false;render()});
+addEventListener('online',function(){online=true;if(O&&!F&&(ls.get(K('on'))==='1'||(O.start&&ls.get(K('skip'))!=='1'))){err='';loading=null;load().then(render)}render();if(user)schedule(500)});addEventListener('offline',function(){online=false;render()});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&user)schedule(800)});
 /* 화면 캡처·테스트용 가짜 로그인: localhost에서만 (실제 사이트에서는 없음) */
 if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname))window.CloudSync._mock=function(m){mock=m||false;ready=true;render()};
